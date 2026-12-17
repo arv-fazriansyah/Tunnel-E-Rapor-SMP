@@ -41,7 +41,7 @@ jobs:
       - name: Download cloudflared.exe
         shell: pwsh
         run: |
-          # Get latest release URL via GitHub API (avoids redirect issues)
+          # Get latest release URL via GitHub API
           $api = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest"
           Write-Host "Fetching latest release info from $api..."
           $release = Invoke-RestMethod -Uri $api -Headers @{Accept="application/vnd.github.v3+json"} -ErrorAction Stop
@@ -53,14 +53,10 @@ jobs:
           $url = $asset.browser_download_url
           $out = "cloudflared.exe"
           Write-Host "Downloading cloudflared from $url..."
-          try {
-            $response = Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -ErrorAction Stop
-            if ($response.StatusCode -ne 200) {
-              Write-Error "HTTP $($response.StatusCode)"
-              exit 1
-            }
-          } catch {
-            Write-Error "Download failed: $_"
+          # Use curl.exe (handles redirects, available on Windows runners)
+          $curlResult = & curl.exe -L -f -o $out $url 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "curl failed (exit $LASTEXITCODE): $curlResult"
             exit 1
           }
           if (-not (Test-Path $out)) {
