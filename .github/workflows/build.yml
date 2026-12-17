@@ -59,15 +59,17 @@ jobs:
           $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
           cargo build --release --target-dir target2
 
-      - name: Verify binary
+      - name: Rename binary for release
         shell: pwsh
         run: |
-          $exe = "target2\release\tunnel-erapor-simple.exe"
-          if (Test-Path $exe) {
-            $size = (Get-Item $exe).Length
-            Write-Host "Binary found: $exe ($([math]::Round($size/1MB, 1)) MB)"
+          $src = "target2\release\tunnel-erapor-simple.exe"
+          $dst = "target2\release\Tunnel E-Rapor SMP.exe"
+          if (Test-Path $src) {
+            Copy-Item $src $dst -Force
+            $size = (Get-Item $dst).Length
+            Write-Host "Renamed binary: $dst ($([math]::Round($size/1MB, 1)) MB)"
           } else {
-            Write-Error "Binary not found!"
+            Write-Error "Source binary not found!"
             exit 1
           }
 
@@ -86,7 +88,7 @@ jobs:
             - Otomatis dibangun dari commit `${{ github.sha }}`
             
             ### Cara Pakai
-            1. Download `tunnel-erapor-simple.exe`
+            1. Download `Tunnel E-Rapor SMP.exe`
             2. Jalankan sebagai **Administrator**
             3. Masukkan LICENSE saat pertama kali
             4. Pilih menu: Start/Stop Tunnel
@@ -100,7 +102,7 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            target2/release/tunnel-erapor-simple.exe
+            target2/release/Tunnel E-Rapor SMP.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -109,5 +111,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tunnel-erapor-simple-windows
-          path: target2/release/tunnel-erapor-simple.exe
+          path: target2/release/Tunnel E-Rapor SMP.exe
           retention-days: 7
