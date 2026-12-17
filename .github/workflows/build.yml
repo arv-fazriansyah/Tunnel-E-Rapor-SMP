@@ -63,7 +63,7 @@ jobs:
         shell: pwsh
         run: |
           $src = "target2\release\tunnel-erapor-simple.exe"
-          $dst = "target2\release\Tunnel E-Rapor SMP.exe"
+          $dst = "target2\release\Tunnel-E-Rapor-SMP.exe"
           if (Test-Path $src) {
             Copy-Item $src $dst -Force
             $size = (Get-Item $dst).Length
@@ -88,7 +88,7 @@ jobs:
             - Otomatis dibangun dari commit `${{ github.sha }}`
             
             ### Cara Pakai
-            1. Download `Tunnel E-Rapor SMP.exe`
+            1. Download `Tunnel-E-Rapor-SMP.exe`
             2. Jalankan sebagai **Administrator**
             3. Masukkan LICENSE saat pertama kali
             4. Pilih menu: Start/Stop Tunnel
@@ -102,7 +102,7 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            target2/release/Tunnel E-Rapor SMP.exe
+            target2/release/Tunnel-E-Rapor-SMP.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -111,5 +111,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tunnel-erapor-simple-windows
-          path: target2/release/Tunnel E-Rapor SMP.exe
+          path: target2/release/Tunnel-E-Rapor-SMP.exe
           retention-days: 7
