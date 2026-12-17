@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
+use std::process::Command;
 
 fn main() {
     #[cfg(windows)]
@@ -27,5 +28,23 @@ fn main() {
         } else {
             eprintln!("WARNING: cloudflared.exe not found at {}", cloudflared_path.display());
         }
+
+        // Auto version from git tag
+        let version = get_git_version().unwrap_or_else(|| "unknown".to_string());
+        println!("cargo:rustc-env=APP_VERSION={}", version);
     }
+}
+
+fn get_git_version() -> Option<String> {
+    let output = Command::new("git")
+        .args(["describe", "--tags", "--always", "--dirty"])
+        .output()
+        .ok()?;
+    if output.status.success() {
+        let version = String::from_utf8(output.stdout).ok()?.trim().to_string();
+        if !version.is_empty() {
+            return Some(version);
+        }
+    }
+    None
 }

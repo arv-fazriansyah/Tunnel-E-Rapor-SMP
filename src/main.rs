@@ -14,6 +14,7 @@ use std::time::Duration;
 const API_BASE: &str = "https://api.ssh-net.eu.org/data";
 const ERAPOR_ENV: &str = r"C:\newappraporsmp2025\wwwroot\.env";
 const DEFAULT_BASE_URL: &str = "http://localhost:8080/";
+const APP_VERSION: &str = env!("APP_VERSION");
 
 const RESET: &str = "\x1b[0m";
 const BOLD: &str = "\x1b[1m";
@@ -25,13 +26,37 @@ const YELLOW: &str = "\x1b[93m";
 const GRAY: &str = "\x1b[90m";
 const WHITE: &str = "\x1b[97m";
 
+fn ensure_online() -> Result<(), String> {
+    // Quick HTTP HEAD to a reliable endpoint
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(5)))
+        .build()
+        .into();
+    match agent.head("https://www.google.com").call() {
+        Ok(resp) if resp.status() == 200 => Ok(()),
+        Ok(_) => Err("Koneksi internet tidak stabil".into()),
+        Err(_) => Err("Tidak ada koneksi internet".into()),
+    }
+}
+
+fn set_console_title() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::SetConsoleTitleW;
+        let title = format!("Tunnel E-Rapor SMP {}", APP_VERSION);
+        let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+        SetConsoleTitleW(wide.as_ptr());
+    }
+}
+
 fn enlarge_font() {
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::System::Console::{
             GetConsoleScreenBufferInfo, GetCurrentConsoleFontEx, GetStdHandle,
-            SetConsoleWindowInfo, SetCurrentConsoleFontEx, CONSOLE_FONT_INFOEX,
-            CONSOLE_SCREEN_BUFFER_INFO, SMALL_RECT, STD_OUTPUT_HANDLE,
+            SetConsoleWindowInfo, SetCurrentConsoleFontEx, SetConsoleScreenBufferSize,
+            CONSOLE_FONT_INFOEX, CONSOLE_SCREEN_BUFFER_INFO, SMALL_RECT,
+            COORD, STD_OUTPUT_HANDLE,
         };
         let h = GetStdHandle(STD_OUTPUT_HANDLE);
         if h.is_null() { return; }
@@ -82,6 +107,13 @@ fn enlarge_font() {
                 Bottom: old_rect.Top + new_rows - 1,
             };
             let _ = SetConsoleWindowInfo(h, 1, &new_rect);
+
+            // Set buffer size = window size → disable scrollbar
+            let buf_size = COORD {
+                X: new_cols,
+                Y: new_rows,
+            };
+            let _ = SetConsoleScreenBufferSize(h, buf_size);
         }
     }
 }
@@ -619,14 +651,15 @@ fn pause() {
 fn main() {
     enable_vt();
     enlarge_font();
+    set_console_title();
 
     // 1. Cek admin, jika bukan minta elevation
     if !is_admin() {
-        println!("  {BOLD}{YELLOW}Butuh hak Administrator.{RESET}");
+        println!("{BOLD}{YELLOW}Butuh hak Administrator.{RESET}");
         if relaunch_as_admin() {
             return; // Process baru akan jalan, ini exit
         }
-        eprintln!("  {BOLD}{RED}Gagal mendapatkan hak Administrator.{RESET}");
+        eprintln!("{BOLD}{RED}Gagal mendapatkan hak Administrator.{RESET}");
         pause();
         std::process::exit(1);
     }
@@ -638,21 +671,27 @@ fn main() {
             None => {
                 print_banner();
                 println!();
-                println!("  {GRAY}Masukkan LICENSE untuk mengaktifkan tunnel:{RESET}");
-                print!("  {BOLD}{CYAN}>{RESET} {BOLD}LICENSE:{RESET} ");
+                println!("{GRAY}Masukkan LICENSE untuk mengaktifkan tunnel:{RESET}");
+                print!("{BOLD}{CYAN}>{RESET} {BOLD}LICENSE:{RESET} ");
                 io::stdout().flush().unwrap();
                 let mut input = String::new();
                 let n = io::stdin().read_line(&mut input).unwrap_or(0);
                 if n == 0 { std::process::exit(0); }
                 let lic = input.trim().to_string();
                 if lic.is_empty() {
-                    println!("  {BOLD}{YELLOW}Mohon masukkan LICENSE Anda terlebih dahulu!{RESET}");
+                    println!("{BOLD}{YELLOW}Mohon masukkan LICENSE Anda terlebih dahulu!{RESET}");
                     pause();
                     continue;
                 }
                 lic
             }
         };
+
+        if let Err(e) = ensure_online() {
+            eprintln!("{BOLD}{RED}{e}{RESET}");
+            pause();
+            continue;
+        }
 
         match fetch_school(&license) {
             Ok(s) if !s.token.is_empty() && !s.url.is_empty() => {
@@ -661,15 +700,15 @@ fn main() {
                 break s;
             }
             Ok(_) => {
-                eprintln!("  {BOLD}{RED}LICENSE tidak terdaftar! Periksa kembali LICENSE Anda.{RESET}");
+                eprintln!("{BOLD}{RED}LICENSE tidak terdaftar! Periksa kembali LICENSE Anda.{RESET}");
                 let _ = fs::remove_file(license_file());
                 pause();
             }
             Err(e) => {
                 if e == "Data kosong" {
-                    eprintln!("  {BOLD}{RED}LICENSE tidak terdaftar! Periksa kembali LICENSE Anda.{RESET}");
+                    eprintln!("{BOLD}{RED}LICENSE tidak terdaftar! Periksa kembali LICENSE Anda.{RESET}");
                 } else {
-                    eprintln!("  {BOLD}{RED}Gagal ambil data: {e}. Coba lagi.{RESET}");
+                    eprintln!("{BOLD}{RED}Gagal ambil data: {e}. Coba lagi.{RESET}");
                 }
                 let _ = fs::remove_file(license_file());
                 pause();
@@ -683,7 +722,7 @@ fn main() {
         print_info(&school);
         print_menu();
         println!();
-        print!("  {BOLD}{CYAN}>{RESET} {BOLD}Pilih menu [1-3]:{RESET} ");
+        print!("{BOLD}{CYAN}>{RESET} {BOLD}Pilih menu [1-3]:{RESET} ");
         io::stdout().flush().unwrap();
 
         let mut choice = String::new();
@@ -693,7 +732,7 @@ fn main() {
         let cloudflared = match get_cloudflared() {
             Ok(p) => p,
             Err(e) => {
-                eprintln!("  {BOLD}{RED}{e}{RESET}");
+                eprintln!("{BOLD}{RED}{e}{RESET}");
                 pause();
                 continue;
             }
@@ -701,13 +740,18 @@ fn main() {
 
         match choice {
             "1" => {
+                if let Err(e) = ensure_online() {
+                    eprintln!("{BOLD}{RED}{e}{RESET}");
+                    pause();
+                    continue;
+                }
                 match install_service(&cloudflared, &school.token) {
                     Ok(_) => {
                         let _ = apply_base_url(&school.url);
-                        println!("\n  {BOLD}{GREEN}Tunnel aktif!{RESET}");
-                        println!("  {GRAY}Akses e-Rapor via:{RESET} {BOLD}{CYAN}{}{RESET}", school.url);
+                        println!("\n{BOLD}{GREEN}Tunnel aktif!{RESET}");
+                        println!("{GRAY}Akses e-Rapor via:{RESET} {BOLD}{CYAN}{}{RESET}", school.url);
                     }
-                    Err(e) => println!("\n  {BOLD}{RED}Gagal: {e}{RESET}"),
+                    Err(e) => println!("\n{BOLD}{RED}Gagal: {e}{RESET}"),
                 }
                 pause();
             }
@@ -716,8 +760,8 @@ fn main() {
                 let _ = uninstall_service(&cloudflared);
                 let _ = reset_base_url();
                 match stopped {
-                    Ok(_) => println!("\n  {BOLD}{GREEN}Tunnel dihentikan!{RESET}"),
-                    Err(e) => println!("\n  {BOLD}{RED}Gagal stop: {e}{RESET}"),
+                    Ok(_) => println!("\n{BOLD}{GREEN}Tunnel dihentikan!{RESET}"),
+                    Err(e) => println!("\n{BOLD}{RED}Gagal stop: {e}{RESET}"),
                 }
                 pause();
             }
