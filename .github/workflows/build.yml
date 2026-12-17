@@ -44,14 +44,26 @@ jobs:
           $url = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
           $out = "cloudflared.exe"
           Write-Host "Downloading cloudflared from $url..."
-          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
-          if (Test-Path $out) {
-            $size = (Get-Item $out).Length
-            Write-Host "Downloaded: $out ($([math]::Round($size/1MB, 1)) MB)"
-          } else {
-            Write-Error "Failed to download cloudflared.exe"
+          try {
+            $response = Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -ErrorAction Stop
+            if ($response.StatusCode -ne 200) {
+              Write-Error "HTTP $($response.StatusCode)"
+              exit 1
+            }
+          } catch {
+            Write-Error "Download failed: $_"
             exit 1
           }
+          if (-not (Test-Path $out)) {
+            Write-Error "File not found after download"
+            exit 1
+          }
+          $size = (Get-Item $out).Length
+          if ($size -lt 10MB) {
+            Write-Error "File too small ($([math]::Round($size/1MB, 1)) MB), likely corrupt"
+            exit 1
+          }
+          Write-Host "Downloaded: $out ($([math]::Round($size/1MB, 1)) MB)"
 
       - name: Build release
         shell: pwsh
