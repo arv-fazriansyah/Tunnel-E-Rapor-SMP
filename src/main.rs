@@ -650,6 +650,13 @@ fn pause() {
 }
 
 fn main() {
+    // Panic hook: log ke file + stderr biar tau error kalau force-close
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {:?}\n{}", info, std::backtrace::Backtrace::force_capture());
+        let _ = std::fs::write(r"C:\temp\tunnel-erapor-panic.log", &msg);
+        eprintln!("{}", msg);
+    }));
+
     enable_vt();
     enlarge_font();
     set_console_title();
