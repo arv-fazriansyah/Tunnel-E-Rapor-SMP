@@ -7,7 +7,7 @@ fn main() {
     {
         // Set icon
         let mut res = winres::WindowsResource::new();
-        res.set_icon(r"C:\newappraporsmp2025\ico\logo128.ico");
+        res.set_icon(r"assets\logo128.ico");
         res.compile().unwrap();
 
         // Compress cloudflared.exe with zstd
