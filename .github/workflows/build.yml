@@ -41,7 +41,16 @@ jobs:
       - name: Download cloudflared.exe
         shell: pwsh
         run: |
-          $url = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+          # Get latest release URL via GitHub API (avoids redirect issues)
+          $api = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest"
+          Write-Host "Fetching latest release info from $api..."
+          $release = Invoke-RestMethod -Uri $api -Headers @{Accept="application/vnd.github.v3+json"} -ErrorAction Stop
+          $asset = $release.assets | Where-Object { $_.name -eq "cloudflared-windows-amd64.exe" } | Select-Object -First 1
+          if (-not $asset) {
+            Write-Error "Asset cloudflared-windows-amd64.exe not found in latest release"
+            exit 1
+          }
+          $url = $asset.browser_download_url
           $out = "cloudflared.exe"
           Write-Host "Downloading cloudflared from $url..."
           try {
