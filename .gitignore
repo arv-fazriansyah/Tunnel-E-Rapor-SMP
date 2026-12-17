@@ -1,0 +1,9 @@
+/target
+/target2
+**/*.rs.bk
+Cargo.lock
+*.exe
+*.zst
+.vscode
+.idea
+*.log

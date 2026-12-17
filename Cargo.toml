@@ -1,0 +1,17 @@
+[package]
+name = "tunnel-erapor-simple"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64 = "0.23"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ureq = { version = "3.6", features = ["native-tls"] }
+urlencoding = "2.1"
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_System_Services", "Win32_UI_WindowsAndMessaging", "Win32_System_Console"] }
+zstd = "0.13"
+
+[build-dependencies]
+winres = "0.1"
+zstd = "0.13"
