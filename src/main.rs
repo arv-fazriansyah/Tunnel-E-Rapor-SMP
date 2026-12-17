@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::ptr;
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ const APP_VERSION: &str = env!("APP_VERSION");
 const RESET: &str = "\x1b[0m";
 const BOLD: &str = "\x1b[1m";
 const CYAN: &str = "\x1b[96m";
-const BLUE: &str = "\x1b[94m";
+const _BLUE: &str = "\x1b[94m";
 const GREEN: &str = "\x1b[92m";
 const RED: &str = "\x1b[91m";
 const YELLOW: &str = "\x1b[93m";
@@ -171,6 +171,7 @@ fn write_token(token: &str) {
     let _ = fs::write(token_file(), token.trim());
 }
 
+#[allow(dead_code)]
 fn read_token() -> Option<String> {
     fs::read_to_string(token_file()).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
@@ -218,11 +219,13 @@ fn sanitize_token_output(text: &str, token: &str) -> String {
     text.replace(token, "***")
 }
 
+#[allow(dead_code)]
 fn port_open() -> bool {
     use std::net::TcpStream;
     TcpStream::connect_timeout(&"127.0.0.1:8534".parse().unwrap(), Duration::from_millis(300)).is_ok()
 }
 
+#[allow(dead_code)]
 fn parse_token_id(token: &str) -> Option<String> {
     use base64::{Engine as _, prelude::BASE64_STANDARD, prelude::BASE64_URL_SAFE_NO_PAD};
     let normalized = token.trim_end_matches('=');
@@ -364,7 +367,7 @@ fn query_service() -> String {
         const ERROR_SERVICE_DOES_NOT_EXIST: u32 = 1060;
 
         unsafe fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
-        unsafe fn close(h: SC_HANDLE) { if !h.is_null() { CloseServiceHandle(h); } }
+        unsafe fn close(h: SC_HANDLE) { unsafe { if !h.is_null() { CloseServiceHandle(h); } } }
 
         unsafe {
             let scm = OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT);
@@ -454,13 +457,12 @@ fn start_service_robust() -> Result<(), String> {
         if combined.contains("5") || combined.contains("Access denied") {
             return Err("Access denied (5) - butuh hak Administrator".into());
         }
-        return Err(format!("Gagal start service: {combined}"));
+        Err(format!("Gagal start service: {combined}"))
     }
-    Ok(())
 }
 
 fn wait_for_state(target: &str, max_tries: u32) -> bool {
-    for i in 0..max_tries {
+    for _ in 0..max_tries {
         std::thread::sleep(Duration::from_millis(500));
         let state = query_service();
         if state == target {
@@ -491,11 +493,10 @@ fn force_uninstall() -> Result<(), String> {
     // Fallback: Windows API DeleteService
     #[cfg(windows)]
     {
-        use windows_sys::Win32::Foundation::GetLastError;
         use windows_sys::Win32::System::Services::{CloseServiceHandle, DeleteService, OpenSCManagerW, OpenServiceW, SC_MANAGER_CONNECT};
         const DELETE_ACCESS: u32 = 0x00010000;
         unsafe fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
-        unsafe fn close(h: windows_sys::Win32::System::Services::SC_HANDLE) { if !h.is_null() { CloseServiceHandle(h); } }
+        unsafe fn close(h: windows_sys::Win32::System::Services::SC_HANDLE) { unsafe { if !h.is_null() { CloseServiceHandle(h); } } }
         unsafe {
             let scm = OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT);
             if !scm.is_null() {
@@ -519,7 +520,7 @@ fn stop_service() -> Result<(), String> {
         use windows_sys::Win32::Foundation::GetLastError;
         use windows_sys::Win32::System::Services::{CloseServiceHandle, ControlService, OpenSCManagerW, OpenServiceW, SERVICE_CONTROL_STOP, SERVICE_STATUS, SC_MANAGER_CONNECT, SERVICE_STOP};
         unsafe fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() }
-        unsafe fn close(h: windows_sys::Win32::System::Services::SC_HANDLE) { if !h.is_null() { CloseServiceHandle(h); } }
+        unsafe fn close(h: windows_sys::Win32::System::Services::SC_HANDLE) { unsafe { if !h.is_null() { CloseServiceHandle(h); } } }
         unsafe {
             let scm = OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT);
             if scm.is_null() { return Err(format!("scm gagal ({})", GetLastError())); }
