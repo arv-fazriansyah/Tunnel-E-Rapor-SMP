@@ -176,5 +176,5 @@ Tidak untuk distribusi publik tanpa izin.
 ## Kontak
 
 - Repository: https://github.com/arv-fazriansyah/Tunnel-E-Rapor-SMP
-- API License: https://api.ssh-net.eu.org/data
+
 - Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/
